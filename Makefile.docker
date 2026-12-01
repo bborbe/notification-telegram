@@ -19,6 +19,15 @@ BUILD_REPO_URL ?= https://github.com/bborbe/$(SERVICE).git
 BUILD_DOCKERFILE ?= Dockerfile
 BUILD_PUSH_SECRET ?= buildkit-push
 
+# The cluster build script is shared: it lives in bborbe/coding and is fetched at
+# build time, so a change to it is one PR there instead of one PR in every repo.
+# Only build-cluster.sh and build-job.yaml are fetched; cluster-alias.sh stays
+# vendored (the parse-time BUILD_TARGET probe sources it) and is copied into the
+# fetch dir, so the probe and the build can never resolve different aliases.
+BUILD_SCRIPTS_URL ?= https://raw.githubusercontent.com/bborbe/coding/master/hack
+BUILD_SCRIPTS_DIR ?= $(CURDIR)/.build-scripts
+PUSH ?= true
+
 # Only the local arm falls back to the latest release tag. The cluster arm must
 # name its tag: a default here would republish an already-released tag from
 # whatever commit REF points at.
@@ -53,6 +62,12 @@ else
 # The cluster arm publishes at $(VERSION). REF must be the full 40-character
 # SHA: a short ref fails at the clone with `couldn't find remote ref`.
 	@if [ -z "$(VERSION)" ]; then echo "ERROR: BUILD_TARGET=$(BUILD_TARGET) needs an explicit VERSION=<tag> — the cluster arm never falls back to the latest release tag" >&2; exit 1; fi
+	@mkdir -p $(BUILD_SCRIPTS_DIR)
+	@curl -fsSL --retry 3 -H 'Cache-Control: no-cache' -o $(BUILD_SCRIPTS_DIR)/build-cluster.sh $(BUILD_SCRIPTS_URL)/build-cluster.sh
+	@curl -fsSL --retry 3 -H 'Cache-Control: no-cache' -o $(BUILD_SCRIPTS_DIR)/build-job.yaml $(BUILD_SCRIPTS_URL)/build-job.yaml
+	@cp hack/cluster-alias.sh $(BUILD_SCRIPTS_DIR)/
+	@chmod +x $(BUILD_SCRIPTS_DIR)/build-cluster.sh
+	@sha256sum $(BUILD_SCRIPTS_DIR)/build-cluster.sh
 	BUILD_TARGET='$(BUILD_TARGET)' \
 	NAMESPACE='$(BUILD_NAMESPACE)' \
 	REPO_URL='$(BUILD_REPO_URL)' \
@@ -61,10 +76,10 @@ else
 	DOCKERFILE='$(BUILD_DOCKERFILE)' \
 	IMAGE='$(IMAGE)' \
 	DOCKER_REGISTRY='$(DOCKER_REGISTRY)' \
-	PUSH='true' \
+	PUSH='$(PUSH)' \
 	PUSH_SECRET='$(BUILD_PUSH_SECRET)' \
 	TIMEOUT='$(BUILD_TIMEOUT)' \
-	hack/build-cluster.sh
+	$(BUILD_SCRIPTS_DIR)/build-cluster.sh
 endif
 
 # The local arm regenerates vendor/ before `docker build`, because the
