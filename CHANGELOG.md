@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: bump the `hack/build-job.yaml` `vendor` init container's fallback Go image pin to `golang:1.27.5` to match `go.mod`; the image is derived from `go.mod` at build time by the build renderer — a Go bump no longer leaves the build job behind
+
 ## v0.5.3
 
 - chore: update go module dependencies
